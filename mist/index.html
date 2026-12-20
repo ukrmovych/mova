@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Відеоміст — Школа вільних і небайдужих</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Balsamiq+Sans:wght@400;700&display=swap&subset=cyrillic" rel="stylesheet">
+<style>
+:root{--o:#f15e38;--od:#c9441d;--ink:#111;--navy:#2b2840;--pa:#fffaf6;--red:#e52a2a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--o);color:var(--ink);font-family:"Balsamiq Sans","Segoe UI",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+body.idle{cursor:none}
+button,select,input{font:inherit}
+
+/* the live picture of the other school */
+#rv{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:#2b2840}
+body.fit #rv{object-fit:contain}
+#frame{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+
+/* black jagged label, like the game's title */
+#label{position:fixed;left:3.2vmin;top:2.6vmin;background:var(--ink);color:#fff;font-weight:700;font-size:6.2vmin;line-height:1.1;
+  padding:2.2vmin 4vmin 2.6vmin;transform:rotate(-3deg);transform-origin:0 50%;max-width:80vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  clip-path:polygon(0 4%,6% 0,15% 5%,25% 0,38% 4%,50% 0,63% 5%,75% 0,88% 4%,100% 0,98.5% 50%,100% 100%,85% 96%,70% 100%,55% 95%,40% 100%,25% 96%,10% 100%,0 96%,1.5% 50%)}
+.pill{display:inline-flex;align-items:center;gap:1.2vmin;background:#fff;color:var(--navy);font-weight:700;border:.45vmin solid var(--o);border-radius:99px;box-shadow:.6vmin .6vmin 0 var(--ink)}
+#live{position:fixed;left:6vmin;top:calc(2.6vmin + 6.2vmin*1.1 + 5.8vmin);font-size:3.1vmin;padding:.9vmin 2.4vmin;transform:rotate(-3deg)}
+#live i{width:2.3vmin;height:2.3vmin;border-radius:50%;background:#9a9a9a}
+body.on #live i{background:var(--red);animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+
+/* centre card for waiting / problems */
+#msg{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-1.5deg);background:#fff;border:.5vmin solid var(--ink);border-radius:3vmin;
+  box-shadow:1vmin 1vmin 0 var(--ink);padding:3.2vmin 4.4vmin;text-align:center;max-width:min(86vw,1100px)}
+#msg b{display:block;font-size:4.6vmin;line-height:1.15;color:var(--navy)}
+#msg span{display:block;margin-top:1.4vmin;font-size:2.6vmin;color:#555}
+#msg .dots::after{content:"";animation:dots 1.5s steps(4) infinite}
+@keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+body.on #msg{display:none}
+#tap{position:fixed;left:50%;bottom:9vmin;transform:translateX(-50%) rotate(-2deg);font-size:3vmin;padding:1.4vmin 3vmin;display:none}
+body.needtap #tap{display:inline-flex}
+#warn{position:fixed;right:4vmin;top:4vmin;font-size:2.4vmin;padding:1vmin 2.4vmin;display:none;border-color:var(--red)}
+#warn.show{display:inline-flex}
+
+/* controls: hidden, appear after a touch */
+#bar{position:fixed;left:50%;bottom:2.2vmin;transform:translateX(-50%);display:flex;gap:1.4vmin;flex-wrap:wrap;justify-content:center;
+  opacity:0;pointer-events:none;transition:opacity .3s;width:max-content;max-width:94vw}
+body.ui #bar{opacity:1;pointer-events:auto}
+.btn{min-height:44px;font-size:max(16px,2.4vmin);font-weight:700;color:var(--ink);background:#fff;border:.4vmin solid var(--ink);border-radius:2.2vmin;
+  padding:1.1vmin 2.4vmin;box-shadow:.5vmin .5vmin 0 var(--ink);cursor:pointer}
+.btn:active{transform:translate(.3vmin,.3vmin);box-shadow:.2vmin .2vmin 0 var(--ink)}
+.btn.off{background:#ffd9cc}
+.btn.go{background:var(--o);color:#fff}
+.btn:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--navy);outline-offset:3px}
+
+/* settings */
+#set{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(17,17,17,.45);padding:16px}
+#set.open{display:flex}
+#set>div{background:var(--pa);border:4px solid var(--ink);border-radius:22px;box-shadow:8px 8px 0 var(--ink);padding:22px 26px;width:min(620px,100%);max-height:94vh;overflow:auto}
+#set h2{margin:0 0 12px;font-size:28px}
+#set label{display:block;font-weight:700;margin:14px 0 6px;font-size:17px}
+#set input[type=text],#set select{width:100%;font-size:18px;padding:10px 12px;border:3px solid var(--ink);border-radius:12px;background:#fff;min-height:48px}
+#set input[type=range]{width:100%;accent-color:var(--o);min-height:44px}
+#set .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+#diag{font-size:15px;color:#444;background:#fff;border:2px dashed #bbb;border-radius:12px;padding:10px 12px;margin-top:14px;line-height:1.5}
+
+/* chooser (no side in the link yet) */
+#pick{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:4vmin;padding:4vmin;
+  background:var(--pa) radial-gradient(circle,rgba(17,17,17,.11) .25vmin,transparent .32vmin) 0 0/3.4vmin 3.4vmin}
+body.pick #pick{display:flex}
+body.pick #rv,body.pick #frame,body.pick #label,body.pick #live,body.pick #msg,body.pick #bar{display:none}
+#pick h1{margin:0;background:var(--o);color:#fff;font-size:8vmin;padding:2vmin 5vmin 2.6vmin;transform:rotate(-3deg);
+  clip-path:polygon(0 8%,20% 0,45% 6%,70% 0,100% 5%,98% 55%,100% 95%,70% 100%,45% 93%,20% 100%,0 92%,2% 50%)}
+#pick p{margin:0;font-size:3vmin;max-width:900px;text-align:center;color:var(--navy);font-weight:700}
+#pick nav{display:flex;gap:4vmin;flex-wrap:wrap;justify-content:center}
+#pick a{display:block;text-decoration:none;font-size:4.4vmin;padding:3vmin 5vmin;border-radius:3vmin;text-align:center;line-height:1.15}
+#pick a small{display:block;font-size:2.4vmin;font-weight:400;margin-top:1vmin}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<video id="rv" autoplay playsinline></video>
+<svg id="frame" aria-hidden="true"></svg>
+<div id="label"></div>
+<div id="live" class="pill"><i></i><span id="livet">чекаємо</span></div>
+<div id="msg"><b id="msgb">Вмикаємо камеру<span class="dots"></span></b><span id="msgs">Якщо браузер спитає дозвіл на камеру й мікрофон, натисніть «Дозволити».</span></div>
+<button id="tap" class="pill" type="button">Торкніться екрана, щоб увімкнути звук</button>
+<div id="warn" class="pill"></div>
+
+<div id="bar">
+  <button class="btn" id="bSound" type="button">Звук: увімкнено</button>
+  <button class="btn" id="bMic" type="button">Мікрофон: увімкнено</button>
+  <button class="btn" id="bCam" type="button">Камера: увімкнено</button>
+  <button class="btn" id="bFull" type="button">На весь екран</button>
+  <button class="btn" id="bSet" type="button">Налаштування</button>
+</div>
+
+<div id="set" role="dialog" aria-modal="true" aria-labelledby="setH">
+  <div>
+    <h2 id="setH">Налаштування</h2>
+    <label for="iName">Підпис на екрані (хто там, на відео)</label>
+    <input type="text" id="iName" maxlength="40">
+    <label for="iCam">Камера</label>
+    <select id="iCam"></select>
+    <label for="iMic">Мікрофон</label>
+    <select id="iMic"></select>
+    <label for="iVol">Гучність іншої школи</label>
+    <input type="range" id="iVol" min="0" max="100" step="5">
+    <label><input type="checkbox" id="iFit"> Показувати кадр повністю (з полями), а не на весь екран</label>
+    <div id="diag"></div>
+    <div class="row">
+      <button class="btn go" id="sOk" type="button">Готово</button>
+      <button class="btn" id="sRe" type="button">Перепідключитися</button>
+    </div>
+  </div>
+</div>
+
+<div id="pick">
+  <h1>Відеоміст</h1>
+  <p>Відкрийте цю сторінку на мультиборді й оберіть, у якому корпусі він стоїть. Другий борд відкриває ту саму сторінку й обирає інший корпус.</p>
+  <nav>
+    <a class="btn go" id="pick1" href="?s=1">Цей екран — на Золотій<small>на ньому буде видно Наукову</small></a>
+    <a class="btn" id="pick2" href="?s=2">Цей екран — на Науковій<small>на ньому буде видно Золоту</small></a>
+  </nav>
+</div>
+
+<script src="supabase.js"></script>
+<script>
+{
+/* ---------- settings ---------- */
+const SB_URL = 'https://dycbkbpdnuumxophrgzy.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR5Y2JrYnBkbnV1bXhvcGhyZ3p5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE2NTQyNzEsImV4cCI6MjEwNzIzMDI3MX0.3SeLoUIr5Utmrv5PJiSgOVDY4gh3Dv8RQ1wPl_jGXFg';
+// Public STUN servers. If the two buildings can't see each other directly, add a TURN server here:
+// {urls:'turn:HOST:3478', username:'...', credential:'...'}
+const ICE = [
+  {urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302']},
+  {urls: 'stun:stun.cloudflare.com:3478'}
+];
+const P = new URLSearchParams(location.search);
+const ROOM = (P.get('r') || 'shvn-sobornist').replace(/[^\w-]/g, '').slice(0, 60) || 'shvn-sobornist';
+const SIDE = P.get('s') === '1' ? 1 : P.get('s') === '2' ? 2 : 0;
+const DEF_NAME = {1: 'Школа на Науковій', 2: 'Школа на Золотій'};
+
+const $ = id => document.getElementById(id);
+const B = document.body;
+const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
+const rid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+
+/* ---------- orange paint frame with drops (like the school logo) ---------- */
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function smooth(p) {
+  let d = `M${p[0][0].toFixed(1)},${p[0][1].toFixed(1)}`;
+  for (let i = 0; i < p.length; i++) {
+    const a = p[(i - 1 + p.length) % p.length], b = p[i], c = p[(i + 1) % p.length], e = p[(i + 2) % p.length];
+    d += ` C${(b[0] + (c[0] - a[0]) / 6).toFixed(1)},${(b[1] + (c[1] - a[1]) / 6).toFixed(1)} ${(c[0] - (e[0] - b[0]) / 6).toFixed(1)},${(c[1] - (e[1] - b[1]) / 6).toFixed(1)} ${c[0].toFixed(1)},${c[1].toFixed(1)}`;
+  }
+  return d + 'Z';
+}
+function drawFrame() {
+  const W = innerWidth, H = innerHeight, u = Math.min(W, H) / 1080, m = Math.round(64 * u), r = 46 * u;
+  const R = rng(3), pts = [], step = 26 * u;
+  const segs = [[[m + r, m], [W - m - r, m], [0, -1]], [[W - m, m + r], [W - m, H - m - r], [1, 0]], [[W - m - r, H - m], [m + r, H - m], [0, 1]], [[m, H - m - r], [m, m + r], [-1, 0]]];
+  const corn = [[W - m - r, m + r, -90], [W - m - r, H - m - r, 0], [m + r, H - m - r, 90], [m + r, m + r, 180]];
+  segs.forEach(([a, b, n], i) => {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.max(1, Math.round(L / step));
+    for (let j = 0; j < k; j++) pts.push([a[0] + (b[0] - a[0]) * j / k, a[1] + (b[1] - a[1]) * j / k, n]);
+    const [cx, cy, a0] = corn[i], kc = Math.max(2, Math.round(Math.PI * r / 2 / step));
+    for (let j = 0; j < kc; j++) { const t = (a0 + 90 * j / kc) * Math.PI / 180; pts.push([cx + r * Math.cos(t), cy + r * Math.sin(t), [Math.cos(t), Math.sin(t)]]); }
+  });
+  const ph = [R() * 6.28, R() * 6.28, R() * 6.28], amp = 9 * u;
+  const hole = pts.map(([x, y, n], i) => {
+    const t = i / pts.length * 6.283;
+    let off = amp * (.5 * Math.sin(7 * t + ph[0]) + .3 * Math.sin(17 * t + ph[1]) + .2 * Math.sin(31 * t + ph[2]));
+    if (R() < .12) off -= (10 + R() * 16) * u;
+    return [x - n[0] * off, y - n[1] * off];
+  });
+  let drops = '';
+  const n = Math.round((W + H) / 16);
+  for (let i = 0; i < n; i++) {
+    const side = Math.floor(R() * 4), d = R() < .85 ? m + (8 + R() * 62) * u : m + (70 + R() * 60) * u;
+    const x = side === 0 || side === 2 ? m + R() * (W - 2 * m) : side === 1 ? W - d : d;
+    const y = side === 1 || side === 3 ? m + R() * (H - 2 * m) : side === 0 ? d : H - d;
+    const rr = (3 + R() * 7) * (R() < .8 ? 1 : 1.6) * u;
+    drops += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rr.toFixed(1)}"/>`;
+  }
+  const f = $('frame');
+  f.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  f.innerHTML = `<path fill="#f15e38" fill-rule="evenodd" d="M0,0H${W}V${H}H0Z ${smooth(hole)}"/>` +
+    `<path fill="none" stroke="#c9441d" stroke-width="${3 * u}" opacity=".5" d="${smooth(hole)}"/><g fill="#f15e38">${drops}</g>`;
+}
+
+/* ---------- side chooser ---------- */
+if (!SIDE) {
+  B.classList.add('pick');
+  $('pick1').href = `?s=1&r=${ROOM}`;
+  $('pick2').href = `?s=2&r=${ROOM}`;
+} else {
+  start();
+}
+
+function start() {
+  /* ---------- state ---------- */
+  const me = rid();
+  let peer = null, peerSeen = 0, pc = null, cid = null, iceQ = [], callStart = 0, connected = false, everConnected = false;
+  let local = null, camErr = '', sb = null, ch = null, sigOk = false, rejoinT = 0, dropT = 0, uiT = 0, lock = null;
+  const rv = $('rv');
+  const name = () => ls('vm-name-' + SIDE) || P.get('n') || DEF_NAME[SIDE];
+
+  $('label').textContent = name();
+  document.title = 'Відеоміст: ' + name();
+  drawFrame();
+  addEventListener('resize', () => { clearTimeout(drawFrame.t); drawFrame.t = setTimeout(drawFrame, 150); });
+  const vol = +(ls('vm-vol') ?? 100);
+  rv.volume = Math.min(1, Math.max(0, vol / 100));
+  if (ls('vm-fit') === '1') B.classList.add('fit');
+
+  function msg(b, s, dots) {
+    $('msgb').innerHTML = '';
+    $('msgb').append(b);
+    if (dots) { const d = document.createElement('span'); d.className = 'dots'; $('msgb').append(d); }
+    $('msgs').textContent = s || '';
+  }
+  function setLive() {
+    B.classList.toggle('on', connected);
+    $('livet').textContent = connected ? 'наживо' : 'чекаємо';
+    if (connected) return;
+    if (!navigator.onLine) msg('Немає інтернету', 'Перевірте Wi-Fi на цьому екрані. Щойно інтернет з’явиться, зв’язок відновиться сам.');
+    else if (!sigOk) msg('Підключаємося до сервера', 'Якщо це триває довше хвилини, перевірте інтернет.', true);
+    else if (!peer) msg('Чекаємо на ' + toAcc(name()), 'Відкрийте відеоміст на екрані в іншому корпусі.', true);
+    else msg(everConnected ? 'Відновлюємо зв’язок' : 'З’єднуємося з ' + toIns(name()), 'Зазвичай це кілька секунд.', true);
+  }
+    const toAcc = s => s.replace(/^Школа(?=\s|$)/, 'Школу');
+  const toIns = s => s.replace(/^Школа(?=\s|$)/, 'Школою');
+  function warn(t) { $('warn').textContent = t; $('warn').classList.toggle('show', !!t); }
+
+  /* ---------- camera and microphone ---------- */
+  async function getMedia() {
+    const v = {width: {ideal: 1920}, height: {ideal: 1080}, frameRate: {ideal: 30}};
+    const a = {echoCancellation: true, noiseSuppression: true, autoGainControl: true};
+    if (ls('vm-cam')) v.deviceId = {ideal: ls('vm-cam')};
+    if (ls('vm-mic')) a.deviceId = {ideal: ls('vm-mic')};
+    const g = c => navigator.mediaDevices.getUserMedia(c);
+    if (!navigator.mediaDevices?.getUserMedia) { camErr = 'Цей браузер не дає доступу до камери. Відкрийте сторінку в Chrome.'; return null; }
+    try { camErr = ''; return await g({video: v, audio: a}); } catch (e) { camErr = e.name; }
+    try { const s = await g({video: v}); camErr = 'mic'; return s; } catch (e) {}
+    try { const s = await g({audio: a}); camErr = 'cam'; return s; } catch (e) {}
+    return null;
+  }
+  function camWarn() {
+    const hasV = local?.getVideoTracks().length, hasA = local?.getAudioTracks().length;
+    if (!local) warn(camErr === 'NotAllowedError' ? 'Браузер не дозволив камеру й мікрофон: дозвольте їх у налаштуваннях сайту' : camErr.length > 20 ? camErr : 'Камеру й мікрофон не знайдено: інша школа вас не бачить і не чує');
+    else if (!hasV) warn('Камеру не знайдено: інша школа вас чує, але не бачить');
+    else if (!hasA) warn('Мікрофон не знайдено: інша школа вас бачить, але не чує');
+    else warn('');
+    $('bMic').disabled = !hasA; $('bCam').disabled = !hasV;
+  }
+  async function restartMedia() {
+    local?.getTracks().forEach(t => t.stop());
+    local = await getMedia();
+    camWarn(); syncButtons();
+    if (!pc) return;
+    let need = false;
+    for (const kind of ['audio', 'video']) {
+      const tr = local?.getTracks().find(t => t.kind === kind) || null;
+      const x = pc.getTransceivers().find(t => (t.sender.track?.kind || t.receiver.track?.kind) === kind);
+      if (x && /send/.test(x.currentDirection || x.direction)) await x.sender.replaceTrack(tr).catch(() => { need = true; });
+      else if (tr) need = true;
+    }
+    if (need) SIDE === 1 ? call() : send({t: 'redo'});
+  }
+
+  /* ---------- signalling over Supabase Realtime broadcast (no tables) ---------- */
+  function join() {
+    clearTimeout(rejoinT);
+    if (!sb) sb = supabase.createClient(SB_URL, SB_KEY, {auth: {persistSession: false, autoRefreshToken: false}});
+    if (ch) { const old = ch; ch = null; sb.removeChannel(old); }
+    const c = sb.channel('videomist:' + ROOM, {config: {broadcast: {self: false, ack: false}}});
+    ch = c;
+    c.on('broadcast', {event: 'sig'}, ({payload}) => onSig(payload));
+    c.subscribe(st => {
+      if (ch !== c) return;
+      sigOk = st === 'SUBSCRIBED';
+      if (sigOk) hello(); else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT' || st === 'CLOSED') rejoinT = setTimeout(join, 4000);
+      setLive();
+    });
+  }
+  function send(m) {
+    if (!ch || !sigOk) return;
+    ch.send({type: 'broadcast', event: 'sig', payload: {...m, from: me, side: SIDE}}).catch(() => {});
+  }
+  const hello = () => send({t: 'hello', peer, ok: connected});
+
+  function onSig(m) {
+    if (!m || typeof m !== 'object' || m.from === me) return;
+    if (m.side === SIDE) {
+      if (m.t === 'hello') { warn('Цей самий корпус відкрито ще на одному екрані. Закрийте зайву сторінку.'); clearTimeout(onSig.t); onSig.t = setTimeout(camWarn, 15000); }
+      return;
+    }
+    if (m.to && m.to !== me) return;
+    peerSeen = Date.now();
+    if (m.t === 'hello') {
+      if (peer !== m.from) {
+        peer = m.from;
+        if (SIDE === 1) call(); else hello();
+      } else {
+        if (m.peer !== me) hello();
+        if (SIDE === 1 && !m.ok && Date.now() - callStart > 8000) call();
+      }
+      setLive();
+    } else if (m.t === 'offer' && SIDE === 2) answer(m);
+    else if (m.t === 'answer' && SIDE === 1 && m.cid === cid && pc?.signalingState === 'have-local-offer') {
+      pc.setRemoteDescription(m.sdp).then(flushIce).catch(() => {});
+    } else if (m.t === 'ice') {
+      if (m.cid === cid && pc?.remoteDescription) pc.addIceCandidate(m.c).catch(() => {});
+      else { iceQ.push(m); if (iceQ.length > 200) iceQ.shift(); }
+    } else if (m.t === 'redo' && SIDE === 1) call();
+    else if (m.t === 'bye' && m.from === peer) {
+      peer = null; connected = false;
+      if (pc) { const old = pc; pc = null; try { old.close(); } catch (e) {} }
+      setLive();
+    }
+  }
+  function flushIce() {
+    const q = iceQ.filter(x => x.cid === cid);
+    iceQ = [];
+    q.forEach(x => pc?.addIceCandidate(x.c).catch(() => {}));
+  }
+
+  /* ---------- WebRTC ---------- */
+  function newPc() {
+    if (pc) { const old = pc; pc = null; try { old.close(); } catch (e) {} }
+    const p = new RTCPeerConnection({iceServers: ICE});
+    pc = p; connected = false; callStart = Date.now();
+    p.ontrack = e => {
+      if (pc !== p) return;
+      rv.srcObject = e.streams[0] || new MediaStream([e.track]);
+      play();
+    };
+    p.onicecandidate = e => { if (pc === p && e.candidate) send({t: 'ice', to: peer, cid, c: e.candidate.toJSON()}); };
+    p.onconnectionstatechange = () => { if (pc === p) onState(p.connectionState); };
+    return p;
+  }
+  async function call() {
+    if (!peer || SIDE !== 1) return;
+    const p = newPc();
+    cid = rid(); iceQ = iceQ.filter(x => x.cid === cid);
+    for (const kind of ['audio', 'video']) {
+      const tr = local?.getTracks().find(t => t.kind === kind);
+      if (tr) p.addTransceiver(tr, {direction: 'sendrecv', streams: [local]});
+      else p.addTransceiver(kind, {direction: 'recvonly'});
+    }
+    try {
+      const o = await p.createOffer();
+      if (pc !== p) return;
+      await p.setLocalDescription(o);
+      send({t: 'offer', to: peer, cid, sdp: {type: p.localDescription.type, sdp: p.localDescription.sdp}});
+    } catch (e) {}
+    setLive();
+  }
+  async function answer(m) {
+    peer = m.from; cid = m.cid;
+    const p = newPc();
+    try {
+      await p.setRemoteDescription(m.sdp);
+      if (pc !== p) return;
+      local?.getTracks().forEach(t => p.addTrack(t, local));
+      const a = await p.createAnswer();
+      if (pc !== p) return;
+      await p.setLocalDescription(a);
+      send({t: 'answer', to: peer, cid, sdp: {type: p.localDescription.type, sdp: p.localDescription.sdp}});
+      flushIce();
+    } catch (e) {}
+    setLive();
+  }
+  function onState(s) {
+    clearTimeout(dropT);
+    if (s === 'connected') { connected = everConnected = true; play(); }
+    else {
+      connected = false;
+      if (s === 'failed') redial();
+      else if (s === 'disconnected') dropT = setTimeout(() => { if (pc?.connectionState !== 'connected') redial(); }, 5000);
+    }
+    setLive();
+  }
+  function redial() { if (SIDE === 1) call(); else hello(); }
+
+  // keep trying: hello every 3 s while waiting, every 10 s while live
+  let last = 0;
+  setInterval(() => {
+    const now = Date.now();
+    if (!connected || now - last > 10000) { hello(); last = now; }
+    if (!connected && peer && now - peerSeen > 30000) { peer = null; setLive(); }
+    if (SIDE === 1 && peer && !connected && now - callStart > 15000) call();
+  }, 3000);
+  addEventListener('pagehide', () => send({t: 'bye'}));
+  addEventListener('online', () => { join(); setLive(); });
+  addEventListener('offline', setLive);
+
+  /* ---------- sound, full screen, screen awake ---------- */
+  function play() {
+    rv.muted = ls('vm-mute') === '1';
+    rv.play().then(() => B.classList.remove('needtap')).catch(() => {
+      rv.muted = true;
+      rv.play().catch(() => {});
+      if (ls('vm-mute') !== '1') B.classList.add('needtap');
+    });
+  }
+  async function awake() {
+    try { if (navigator.wakeLock && !lock && document.visibilityState === 'visible') { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { awake(); if (!connected) hello(); } });
+  function full(on) {
+    const d = document;
+    if (on ?? !d.fullscreenElement) d.documentElement.requestFullscreen?.({navigationUI: 'hide'}).catch(() => {});
+    else d.exitFullscreen?.().catch(() => {});
+  }
+  document.addEventListener('fullscreenchange', syncButtons);
+
+  /* ---------- buttons ---------- */
+  function syncButtons() {
+    const mic = local?.getAudioTracks()[0], cam = local?.getVideoTracks()[0], muted = ls('vm-mute') === '1';
+    $('bSound').textContent = muted ? 'Звук: вимкнено' : 'Звук: увімкнено'; $('bSound').classList.toggle('off', muted);
+    $('bMic').textContent = mic && mic.enabled ? 'Мікрофон: увімкнено' : 'Мікрофон: вимкнено'; $('bMic').classList.toggle('off', !(mic && mic.enabled));
+    $('bCam').textContent = cam && cam.enabled ? 'Камера: увімкнено' : 'Камера: вимкнено'; $('bCam').classList.toggle('off', !(cam && cam.enabled));
+    $('bFull').textContent = document.fullscreenElement ? 'Вийти з повного екрана' : 'На весь екран';
+  }
+  function showUi() {
+    B.classList.add('ui'); B.classList.remove('idle');
+    clearTimeout(uiT);
+    uiT = setTimeout(() => { if (!$('set').classList.contains('open')) B.classList.remove('ui'); B.classList.add('idle'); }, 6000);
+  }
+  let first = true;
+  document.addEventListener('pointerdown', e => {
+    if (first) { first = false; full(true); }
+    if (B.classList.contains('needtap')) { B.classList.remove('needtap'); play(); }
+    awake();
+    if (!e.target.closest('#set')) showUi();
+  });
+  document.addEventListener('keydown', showUi);
+  $('tap').onclick = () => play();
+  $('bSound').onclick = () => { ls('vm-mute', ls('vm-mute') === '1' ? '0' : '1'); play(); syncButtons(); };
+  $('bMic').onclick = () => { const t = local?.getAudioTracks()[0]; if (t) t.enabled = !t.enabled; syncButtons(); };
+  $('bCam').onclick = () => { const t = local?.getVideoTracks()[0]; if (t) t.enabled = !t.enabled; syncButtons(); };
+  $('bFull').onclick = () => full();
+  $('bSet').onclick = openSet;
+
+  /* ---------- settings panel ---------- */
+  let diagT = 0;
+  async function openSet() {
+    $('set').classList.add('open');
+    $('iName').value = name();
+    $('iVol').value = Math.round(rv.volume * 100);
+    $('iFit').checked = B.classList.contains('fit');
+    let devs = [];
+    try { devs = await navigator.mediaDevices.enumerateDevices(); } catch (e) {}
+    const fill = (sel, kind, cur, none) => {
+      const list = devs.filter(d => d.kind === kind);
+      sel.innerHTML = '';
+      if (!list.length) { sel.add(new Option(none, '')); return; }
+      list.forEach((d, i) => sel.add(new Option(d.label || `${kind === 'videoinput' ? 'Камера' : 'Мікрофон'} ${i + 1}`, d.deviceId)));
+      sel.value = cur || '';
+      if (sel.selectedIndex < 0) sel.selectedIndex = 0;
+    };
+    fill($('iCam'), 'videoinput', local?.getVideoTracks()[0]?.getSettings().deviceId, 'Камер не знайдено');
+    fill($('iMic'), 'audioinput', local?.getAudioTracks()[0]?.getSettings().deviceId, 'Мікрофонів не знайдено');
+    diag(); clearInterval(diagT); diagT = setInterval(diag, 2000);
+  }
+  async function diag() {
+    const lines = [
+      'Цей екран: ' + (SIDE === 1 ? 'корпус 1 (Золота)' : 'корпус 2 (Наукова)') + ', кімната «' + ROOM + '»',
+      'Сервер зв’язку: ' + (sigOk ? 'є' : 'немає'),
+      'Інший екран: ' + (peer ? 'на зв’язку' : 'не відкритий'),
+      'Відео: ' + (connected ? 'йде' : 'немає')
+    ];
+    if (pc && connected) {
+      try {
+        const st = await pc.getStats();
+        let pair = null;
+        st.forEach(r => { if (r.type === 'transport' && r.selectedCandidatePairId) pair = st.get(r.selectedCandidatePairId); });
+        if (!pair) st.forEach(r => { if (r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded') pair = r; });
+        const lc = pair && st.get(pair.localCandidateId);
+        if (lc) lines.push('Шлях: ' + (lc.candidateType === 'relay' ? 'через сервер-посередник (TURN)' : 'напряму'));
+        if (pair?.currentRoundTripTime) lines.push('Затримка: ' + Math.round(pair.currentRoundTripTime * 1000) + ' мс');
+      } catch (e) {}
+    }
+    $('diag').innerHTML = '';
+    lines.forEach(l => { const d = document.createElement('div'); d.textContent = l; $('diag').append(d); });
+  }
+  function closeSet() { $('set').classList.remove('open'); clearInterval(diagT); showUi(); }
+  $('sOk').onclick = closeSet;
+  $('set').addEventListener('click', e => { if (e.target === $('set')) closeSet(); });
+  $('iName').addEventListener('input', () => {
+    const v = $('iName').value.trim();
+    ls('vm-name-' + SIDE, v || DEF_NAME[SIDE]);
+    $('label').textContent = v || DEF_NAME[SIDE];
+  });
+  $('iVol').addEventListener('input', () => { rv.volume = $('iVol').value / 100; ls('vm-vol', $('iVol').value); });
+  $('iFit').addEventListener('change', () => { B.classList.toggle('fit', $('iFit').checked); ls('vm-fit', $('iFit').checked ? '1' : '0'); });
+  $('iCam').addEventListener('change', () => { ls('vm-cam', $('iCam').value); restartMedia(); });
+  $('iMic').addEventListener('change', () => { ls('vm-mic', $('iMic').value); restartMedia(); });
+  $('sRe').onclick = () => { peer = null; connected = false; if (pc) { try { pc.close(); } catch (e) {} pc = null; } join(); setLive(); };
+  navigator.mediaDevices?.addEventListener?.('devicechange', () => { if (!local?.getVideoTracks().length || !local?.getAudioTracks().length) restartMedia(); });
+
+  /* ---------- go ---------- */
+  (async () => {
+    setLive();
+    msg('Вмикаємо камеру', 'Якщо браузер спитає дозвіл на камеру й мікрофон, натисніть «Дозволити».', true);
+    local = await getMedia();
+    camWarn(); syncButtons(); awake();
+    if (typeof supabase === 'undefined') { msg('Не завантажилася сторінка', 'Оновіть сторінку. Якщо не допоможе, перевірте інтернет.'); return; }
+    join(); setLive();
+  })();
+}
+}
+</script>
+</body>
+</html>
