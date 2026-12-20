@@ -34,6 +34,7 @@ body.on #live i{background:var(--red);animation:pulse 1.6s ease-in-out infinite}
   box-shadow:1vmin 1vmin 0 var(--ink);padding:3.2vmin 4.4vmin;text-align:center;max-width:min(86vw,1100px)}
 #msg b{display:block;font-size:4.6vmin;line-height:1.15;color:var(--navy)}
 #msg span{display:block;margin-top:1.4vmin;font-size:2.6vmin;color:#555}
+#msg b .dots{display:inline;margin:0}
 #msg .dots::after{content:"";animation:dots 1.5s steps(4) infinite}
 @keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
 body.on #msg{display:none}
@@ -227,10 +228,9 @@ function start() {
     if (!navigator.onLine) msg('Немає інтернету', 'Перевірте Wi-Fi на цьому екрані. Щойно інтернет з’явиться, зв’язок відновиться сам.');
     else if (!sigOk) msg('Підключаємося до сервера', 'Якщо це триває довше хвилини, перевірте інтернет.', true);
     else if (!peer) msg('Чекаємо на ' + toAcc(name()), 'Відкрийте відеоміст на екрані в іншому корпусі.', true);
-    else msg(everConnected ? 'Відновлюємо зв’язок' : 'З’єднуємося з ' + toIns(name()), 'Зазвичай це кілька секунд.', true);
+    else msg(everConnected ? 'Відновлюємо зв’язок' : 'Під’єднуємо ' + toAcc(name()), 'Зазвичай це кілька секунд.', true);
   }
     const toAcc = s => s.replace(/^Школа(?=\s|$)/, 'Школу');
-  const toIns = s => s.replace(/^Школа(?=\s|$)/, 'Школою');
   function warn(t) { $('warn').textContent = t; $('warn').classList.toggle('show', !!t); }
 
   /* ---------- camera and microphone ---------- */
