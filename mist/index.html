@@ -38,8 +38,6 @@ body.on #live i{background:var(--red);animation:pulse 1.6s ease-in-out infinite}
 #msg .dots::after{content:"";animation:dots 1.5s steps(4) infinite}
 @keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
 body.on #msg{display:none}
-#tap{position:fixed;left:50%;bottom:9vmin;transform:translateX(-50%) rotate(-2deg);font-size:3vmin;padding:1.4vmin 3vmin;display:none}
-body.needtap #tap{display:inline-flex}
 #warn{position:fixed;right:4vmin;top:4vmin;font-size:2.4vmin;padding:1vmin 2.4vmin;display:none;border-color:var(--red)}
 #warn.show{display:inline-flex}
 
@@ -80,17 +78,14 @@ body.pick #rv,body.pick #frame,body.pick #label,body.pick #live,body.pick #msg,b
 </style>
 </head>
 <body>
-<video id="rv" autoplay playsinline></video>
+<video id="rv" autoplay playsinline muted></video>
 <svg id="frame" aria-hidden="true"></svg>
 <div id="label"></div>
 <div id="live" class="pill"><i></i><span id="livet">чекаємо</span></div>
-<div id="msg"><b id="msgb">Вмикаємо камеру<span class="dots"></span></b><span id="msgs">Якщо браузер спитає дозвіл на камеру й мікрофон, натисніть «Дозволити».</span></div>
-<button id="tap" class="pill" type="button">Торкніться екрана, щоб увімкнути звук</button>
+<div id="msg"><b id="msgb">Вмикаємо камеру<span class="dots"></span></b><span id="msgs">Якщо браузер спитає дозвіл на камеру, натисніть «Дозволити»: це потрібно один раз.</span></div>
 <div id="warn" class="pill"></div>
 
 <div id="bar">
-  <button class="btn" id="bSound" type="button">Звук: увімкнено</button>
-  <button class="btn" id="bMic" type="button">Мікрофон: увімкнено</button>
   <button class="btn" id="bCam" type="button">Камера: увімкнено</button>
   <button class="btn" id="bFull" type="button">На весь екран</button>
   <button class="btn" id="bSet" type="button">Налаштування</button>
@@ -103,10 +98,6 @@ body.pick #rv,body.pick #frame,body.pick #label,body.pick #live,body.pick #msg,b
     <input type="text" id="iName" maxlength="40">
     <label for="iCam">Камера</label>
     <select id="iCam"></select>
-    <label for="iMic">Мікрофон</label>
-    <select id="iMic"></select>
-    <label for="iVol">Гучність іншої школи</label>
-    <input type="range" id="iVol" min="0" max="100" step="5">
     <label><input type="checkbox" id="iFit"> Показувати кадр повністю (з полями), а не на весь екран</label>
     <div id="diag"></div>
     <div class="row">
@@ -211,8 +202,6 @@ function start() {
   document.title = 'Відеоміст: ' + name();
   drawFrame();
   addEventListener('resize', () => { clearTimeout(drawFrame.t); drawFrame.t = setTimeout(drawFrame, 150); });
-  const vol = +(ls('vm-vol') ?? 100);
-  rv.volume = Math.min(1, Math.max(0, vol / 100));
   if (ls('vm-fit') === '1') B.classList.add('fit');
 
   function msg(b, s, dots) {
@@ -233,26 +222,23 @@ function start() {
     const toAcc = s => s.replace(/^Школа(?=\s|$)/, 'Школу');
   function warn(t) { $('warn').textContent = t; $('warn').classList.toggle('show', !!t); }
 
-  /* ---------- camera and microphone ---------- */
+  /* ---------- camera only: no microphone, no sound ---------- */
+  // Browser permission for the camera: 'granted', 'denied', 'prompt' or '' if unknown.
+  async function camPerm() {
+    try { return (await navigator.permissions.query({name: 'camera'})).state; } catch (e) { return ''; }
+  }
   async function getMedia() {
     const v = {width: {ideal: 1920}, height: {ideal: 1080}, frameRate: {ideal: 30}};
-    const a = {echoCancellation: true, noiseSuppression: true, autoGainControl: true};
     if (ls('vm-cam')) v.deviceId = {ideal: ls('vm-cam')};
-    if (ls('vm-mic')) a.deviceId = {ideal: ls('vm-mic')};
-    const g = c => navigator.mediaDevices.getUserMedia(c);
     if (!navigator.mediaDevices?.getUserMedia) { camErr = 'Цей браузер не дає доступу до камери. Відкрийте сторінку в Chrome.'; return null; }
-    try { camErr = ''; return await g({video: v, audio: a}); } catch (e) { camErr = e.name; }
-    try { const s = await g({video: v}); camErr = 'mic'; return s; } catch (e) {}
-    try { const s = await g({audio: a}); camErr = 'cam'; return s; } catch (e) {}
-    return null;
+    if (await camPerm() === 'denied') { camErr = 'NotAllowedError'; return null; } // don't ask again after a "no"
+    try { camErr = ''; return await navigator.mediaDevices.getUserMedia({video: v, audio: false}); } catch (e) { camErr = e.name; return null; }
   }
   function camWarn() {
-    const hasV = local?.getVideoTracks().length, hasA = local?.getAudioTracks().length;
-    if (!local) warn(camErr === 'NotAllowedError' ? 'Браузер не дозволив камеру й мікрофон: дозвольте їх у налаштуваннях сайту' : camErr.length > 20 ? camErr : 'Камеру й мікрофон не знайдено: інша школа вас не бачить і не чує');
-    else if (!hasV) warn('Камеру не знайдено: інша школа вас чує, але не бачить');
-    else if (!hasA) warn('Мікрофон не знайдено: інша школа вас бачить, але не чує');
+    const hasV = local?.getVideoTracks().length;
+    if (!hasV) warn(camErr === 'NotAllowedError' ? 'Камеру заборонено: дозвольте її в налаштуваннях сайту в Chrome' : camErr.length > 20 ? camErr : 'Камеру не знайдено: інша школа вас не бачить');
     else warn('');
-    $('bMic').disabled = !hasA; $('bCam').disabled = !hasV;
+    $('bCam').disabled = !hasV;
   }
   async function restartMedia() {
     local?.getTracks().forEach(t => t.stop());
@@ -260,7 +246,7 @@ function start() {
     camWarn(); syncButtons();
     if (!pc) return;
     let need = false;
-    for (const kind of ['audio', 'video']) {
+    for (const kind of ['video']) {
       const tr = local?.getTracks().find(t => t.kind === kind) || null;
       const x = pc.getTransceivers().find(t => (t.sender.track?.kind || t.receiver.track?.kind) === kind);
       if (x && /send/.test(x.currentDirection || x.direction)) await x.sender.replaceTrack(tr).catch(() => { need = true; });
@@ -344,7 +330,7 @@ function start() {
     if (!peer || SIDE !== 1) return;
     const p = newPc();
     cid = rid(); iceQ = iceQ.filter(x => x.cid === cid);
-    for (const kind of ['audio', 'video']) {
+    for (const kind of ['video']) {
       const tr = local?.getTracks().find(t => t.kind === kind);
       if (tr) p.addTransceiver(tr, {direction: 'sendrecv', streams: [local]});
       else p.addTransceiver(kind, {direction: 'recvonly'});
@@ -396,15 +382,8 @@ function start() {
   addEventListener('online', () => { join(); setLive(); });
   addEventListener('offline', setLive);
 
-  /* ---------- sound, full screen, screen awake ---------- */
-  function play() {
-    rv.muted = ls('vm-mute') === '1';
-    rv.play().then(() => B.classList.remove('needtap')).catch(() => {
-      rv.muted = true;
-      rv.play().catch(() => {});
-      if (ls('vm-mute') !== '1') B.classList.add('needtap');
-    });
-  }
+  /* ---------- picture, full screen, screen awake ---------- */
+  function play() { rv.muted = true; rv.play().catch(() => {}); }
   async function awake() {
     try { if (navigator.wakeLock && !lock && document.visibilityState === 'visible') { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } } catch (e) {}
   }
@@ -418,9 +397,7 @@ function start() {
 
   /* ---------- buttons ---------- */
   function syncButtons() {
-    const mic = local?.getAudioTracks()[0], cam = local?.getVideoTracks()[0], muted = ls('vm-mute') === '1';
-    $('bSound').textContent = muted ? 'Звук: вимкнено' : 'Звук: увімкнено'; $('bSound').classList.toggle('off', muted);
-    $('bMic').textContent = mic && mic.enabled ? 'Мікрофон: увімкнено' : 'Мікрофон: вимкнено'; $('bMic').classList.toggle('off', !(mic && mic.enabled));
+    const cam = local?.getVideoTracks()[0];
     $('bCam').textContent = cam && cam.enabled ? 'Камера: увімкнено' : 'Камера: вимкнено'; $('bCam').classList.toggle('off', !(cam && cam.enabled));
     $('bFull').textContent = document.fullscreenElement ? 'Вийти з повного екрана' : 'На весь екран';
   }
@@ -432,14 +409,10 @@ function start() {
   let first = true;
   document.addEventListener('pointerdown', e => {
     if (first) { first = false; full(true); }
-    if (B.classList.contains('needtap')) { B.classList.remove('needtap'); play(); }
     awake();
     if (!e.target.closest('#set')) showUi();
   });
   document.addEventListener('keydown', showUi);
-  $('tap').onclick = () => play();
-  $('bSound').onclick = () => { ls('vm-mute', ls('vm-mute') === '1' ? '0' : '1'); play(); syncButtons(); };
-  $('bMic').onclick = () => { const t = local?.getAudioTracks()[0]; if (t) t.enabled = !t.enabled; syncButtons(); };
   $('bCam').onclick = () => { const t = local?.getVideoTracks()[0]; if (t) t.enabled = !t.enabled; syncButtons(); };
   $('bFull').onclick = () => full();
   $('bSet').onclick = openSet;
@@ -449,7 +422,6 @@ function start() {
   async function openSet() {
     $('set').classList.add('open');
     $('iName').value = name();
-    $('iVol').value = Math.round(rv.volume * 100);
     $('iFit').checked = B.classList.contains('fit');
     let devs = [];
     try { devs = await navigator.mediaDevices.enumerateDevices(); } catch (e) {}
@@ -462,7 +434,6 @@ function start() {
       if (sel.selectedIndex < 0) sel.selectedIndex = 0;
     };
     fill($('iCam'), 'videoinput', local?.getVideoTracks()[0]?.getSettings().deviceId, 'Камер не знайдено');
-    fill($('iMic'), 'audioinput', local?.getAudioTracks()[0]?.getSettings().deviceId, 'Мікрофонів не знайдено');
     diag(); clearInterval(diagT); diagT = setInterval(diag, 2000);
   }
   async function diag() {
@@ -494,17 +465,15 @@ function start() {
     ls('vm-name-' + SIDE, v || DEF_NAME[SIDE]);
     $('label').textContent = v || DEF_NAME[SIDE];
   });
-  $('iVol').addEventListener('input', () => { rv.volume = $('iVol').value / 100; ls('vm-vol', $('iVol').value); });
   $('iFit').addEventListener('change', () => { B.classList.toggle('fit', $('iFit').checked); ls('vm-fit', $('iFit').checked ? '1' : '0'); });
   $('iCam').addEventListener('change', () => { ls('vm-cam', $('iCam').value); restartMedia(); });
-  $('iMic').addEventListener('change', () => { ls('vm-mic', $('iMic').value); restartMedia(); });
   $('sRe').onclick = () => { peer = null; connected = false; if (pc) { try { pc.close(); } catch (e) {} pc = null; } join(); setLive(); };
-  navigator.mediaDevices?.addEventListener?.('devicechange', () => { if (!local?.getVideoTracks().length || !local?.getAudioTracks().length) restartMedia(); });
+  navigator.mediaDevices?.addEventListener?.('devicechange', async () => { if (!local?.getVideoTracks().length && await camPerm() === 'granted') restartMedia(); });
 
   /* ---------- go ---------- */
   (async () => {
     setLive();
-    msg('Вмикаємо камеру', 'Якщо браузер спитає дозвіл на камеру й мікрофон, натисніть «Дозволити».', true);
+    msg('Вмикаємо камеру', 'Якщо браузер спитає дозвіл на камеру, натисніть «Дозволити»: це потрібно один раз.', true);
     local = await getMedia();
     camWarn(); syncButtons(); awake();
     if (typeof supabase === 'undefined') { msg('Не завантажилася сторінка', 'Оновіть сторінку. Якщо не допоможе, перевірте інтернет.'); return; }
